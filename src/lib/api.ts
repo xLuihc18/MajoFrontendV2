@@ -1,37 +1,58 @@
+/**
+ * Cliente HTTP centralizado para conectar con el backend NestJS.
+ * Todas las llamadas a la API pasan por aquí.
+ *
+ * Ubicación: src/lib/api.ts
+ */
+
 import axios from "axios";
 
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api",
-  timeout: 10000,
+export const api = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001",
   headers: {
     "Content-Type": "application/json",
   },
+  // Tiempo máximo de espera por request: 10 segundos
+  timeout: 10000,
 });
 
-// Request Interceptor
+// ---------------------------------------------------------------------------
+// INTERCEPTOR DE REQUEST
+// Aquí puedes inyectar el token de autenticación automáticamente
+// cuando implementes login. Por ahora lo deja pasar sin token.
+// ---------------------------------------------------------------------------
 api.interceptors.request.use(
   (config) => {
-    // Si necesitas Auth token desde localStorage/cookies se añade aquí.
-    // const token = localStorage.getItem("accessToken");
-    // if (token && config.headers) {
-    //   config.headers.Authorization = `Bearer \${token}`;
-    // }
+    // Ejemplo para cuando tengas auth:
+    // const token = localStorage.getItem("token");
+    // if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error),
 );
 
-// Response Interceptor
+// ---------------------------------------------------------------------------
+// INTERCEPTOR DE RESPONSE
+// Captura errores globales (401, 403, 500, etc.) en un solo lugar.
+// ---------------------------------------------------------------------------
 api.interceptors.response.use(
-  (response) => {
-    return response.data; // Desempaquetamos data para comodidad de ser necesario
-  },
+  (response) => response,
   (error) => {
-    // Manejo global de errores (ej. 401 Unauthorized para logout)
-    return Promise.reject(error);
-  }
-);
+    const status = error.response?.status;
 
-export default api;
+    if (status === 401) {
+      console.error("[API] No autorizado — redirigir a login");
+      // router.push("/login") cuando tengas auth
+    }
+
+    if (status === 403) {
+      console.error("[API] Acceso denegado");
+    }
+
+    if (status >= 500) {
+      console.error("[API] Error del servidor:", error.response?.data);
+    }
+
+    return Promise.reject(error);
+  },
+);

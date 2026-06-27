@@ -1,8 +1,20 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { AdminDashboard } from "@/features/dashboard/components/AdminDashboard";
 import { ControlAsistencia } from "@/features/dashboard/components/ControlAsistencia";
-import { useClientRole } from "@/features/layout/hooks/useClientRole";
+import { useRouter } from "next/navigation";
+
+/** * --- CONFIGURACIÓN DE ROLES ---
+ * Edita este objeto si necesitas añadir nuevos niveles de acceso 
+ * en el futuro o si cambian los nombres en tu base de datos.
+ */
+const ROLES = {
+    ADMIN: "admin",
+    SUPERVISOR: "supervisor",
+    EMPLEADO: "empleado",
+    PRACTICANTE: "practicante"
+};
 
 function DashboardLoading() {
     return (
@@ -18,15 +30,58 @@ function DashboardLoading() {
 }
 
 export default function DashboardPage() {
-    const userRole = useClientRole();
+    const router = useRouter();
+    const [isLoading, setIsLoading] = useState(true);
+    const [userRole, setUserRole] = useState<string | null>(null);
 
-    if (!userRole) return <DashboardLoading />;
+    useEffect(() => {
+        try {
+            const sesion = localStorage.getItem("usuarioSesion");
+            
+            if (!sesion) {
+                console.log("⚠️ No hay sesión, redirigiendo al login...");
+                router.push("/login");
+                return;
+            }
 
+            const usuario = JSON.parse(sesion);
+            
+            /** * --- LÓGICA DE DETECCIÓN DE ROL ---
+             * Extrae el rol del JSON de sesión. 
+             * Ajusta esta lógica si la estructura de tu objeto 'usuario' cambia.
+             */
+            const rol = usuario.roles?.nombre || 
+                       (usuario.id_rol === "1" ? ROLES.ADMIN : ROLES.EMPLEADO);
+            
+            setUserRole(rol);
+            setIsLoading(false);
+            
+        } catch (error) {
+            console.error("❌ Error en DashboardPage:", error);
+            router.push("/login");
+        }
+    }, [router]);
+
+    if (isLoading) return <DashboardLoading />;
+
+    if (!userRole) {
+        return (
+            <div className="flex min-h-screen items-center justify-center">
+                <p className="text-red-500 font-bold">Error: Rol no identificado</p>
+            </div>
+        );
+    }
+
+    /** * --- RENDERIZADO CONDICIONAL ---
+     * EDITABLE: Aquí defines quién ve qué panel.
+     * Los roles operativos (Supervisor, Practicante, Empleado) acceden a ControlAsistencia.
+     */
     return (
         <>
-            {userRole === "admin" ? (
+            {userRole === ROLES.ADMIN ? (
                 <AdminDashboard />
             ) : (
+                /* Todos los roles operativos acceden aquí */
                 <ControlAsistencia />
             )}
         </>

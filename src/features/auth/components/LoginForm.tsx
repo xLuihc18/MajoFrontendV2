@@ -11,37 +11,55 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
-import React from "react";
-import { useAuth } from "@/features/auth/hooks/useAuth";
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";  
 
 export function LoginForm({ className }: { className?: string }) {
+  const router = useRouter();
+  const { login, isLoading: authLoading } = useAuth(); 
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const { login } = useAuth();
-  
-  const handleLogin = async (e: React.FormEvent) =>{
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoading(true);
+    setErrorMsg("");
 
     const form = e.target as HTMLFormElement;
-    const email = (form.elements.namedItem("email") as HTMLInputElement).value;
-    const password = (form.elements.namedItem("password") as HTMLInputElement).value;
+    const inputValue = (form.elements.namedItem("email") as HTMLInputElement).value;
+    const passwordValue = (form.elements.namedItem("password") as HTMLInputElement).value;
 
-    const success = login(email, password);
-
-    if (!success) {
-      alert("Credenciales inválidas");
+    try {
+      //USAR EL CONTEXTO EN LUGAR DE FETCH DIRECTO
+      await login({ 
+        usuario: inputValue, 
+        password: passwordValue 
+      });
+      
+      //Si el login es exitoso, el contexto ya guardó el usuario
+      // Solo redirigimos
+      router.push("/menu_principal");
+      
+    } catch (error: any) {
+      // El error viene del contexto
+      setErrorMsg(error.message || "Credenciales inválidas");
+    } finally {
+      setIsLoading(false);
     }
-  } 
+  };
+
   return (
     <form onSubmit={handleLogin} className={cn("flex flex-col gap-6", className)}>
-
       <FieldGroup className="space-y-6">
         <div className="flex flex-col items-center gap-1 text-center">
-          <div className="mx-auto w-[240px] h-12 relative flex items-center justify-center mb-6">
+          <div className="mx-auto w-60 h-12 relative flex items-center justify-center mb-6">
             <Image
               src="/images/logo-completo.png"
               alt="Logo Majo"
               fill
               priority
+              sizes="(max-width: 768px) 100vw, 240px"
               className="object-contain"
             />
           </div>
@@ -57,7 +75,7 @@ export function LoginForm({ className }: { className?: string }) {
             <Input
               id="email"
               name="email"
-              type="email"
+              type="text"
               placeholder="Ingrese su usuario"
               required
               className="h-12 border-gray-300 rounded-md focus-visible:ring-1 focus-visible:ring-gray-400 bg-background"
@@ -87,14 +105,22 @@ export function LoginForm({ className }: { className?: string }) {
               </a>
             </div>
           </Field>
+
+          {errorMsg && (
+            <div className="text-red-500 text-sm font-semibold text-center mt-2">
+              {errorMsg}
+            </div>
+          )}
+
         </div>
 
         <Field>
           <Button type="submit"
-          className="relative overflow-hidden w-full h-12 bg-[#0056b3] text-white font-semibold rounded-md transition-colors duration-500 group cursor-pointer">
+          disabled={isLoading || authLoading}
+          className="relative overflow-hidden w-full h-12 bg-[#0056b3] text-white font-semibold rounded-md transition-colors duration-500 group cursor-pointer disabled:opacity-70">
             <span className="absolute inset-0 w-full h-full bg-gray-200 transition-all duration-500 ease-out transform scale-0 rounded-full group-hover:scale-150 group-hover:rounded-none"></span>
             <span className="relative z-10 group-hover:text-black transition-colors duration-500">
-              Iniciar sesión
+              {isLoading || authLoading ? "Iniciando..." : "Iniciar sesión"}
             </span>
           </Button>
         </Field>
@@ -104,7 +130,7 @@ export function LoginForm({ className }: { className?: string }) {
             ¿No tienes cuenta?{" "}
             <a href="/register" className="relative font-bold text-[#0070f3] group inline-block no-underline">
               Regístrate
-              <span className="absolute left-0 bottom-0 w-0 h-[2px] bg-[#0070f3] transition-all duration-300 group-hover:w-full"></span>
+              <span className="absolute left-0 bottom-0 w-0 h-0.5 bg-[#0070f3] transition-all duration-300 group-hover:w-full"></span>
             </a>
           </FieldDescription>
         </Field>
@@ -122,7 +148,7 @@ export function LoginForm({ className }: { className?: string }) {
             </a>
           </div>
 
-          <div className="text-center mt-[-10px]">
+          <div className="text-center -mt-2.5">
             <p className="text-[10px] text-muted-foreground/60 leading-tight">
               © 2021. - 2026 MajoCovisians <br />
             </p>
