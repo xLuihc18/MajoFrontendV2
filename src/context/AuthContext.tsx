@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from "react";
 
 // --- TIPO DE USUARIO ---
 interface Usuario {
@@ -43,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const sesion = localStorage.getItem("usuarioSesion");
         if (sesion) {
           const usuarioData = JSON.parse(sesion);
+          // 🔥 Normalizar ID a number
+          usuarioData.id = Number(usuarioData.id);
           setUsuario(usuarioData);
         }
       } catch (error) {
@@ -69,6 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       const result = await response.json();
+      result.usuario.id = Number(result.usuario.id);
+      setUsuario(result.usuario);
+      localStorage.setItem("usuarioSesion", JSON.stringify(result.usuario));
 
       if (!response.ok) {
         throw new Error(result.message || "Credenciales incorrectas");

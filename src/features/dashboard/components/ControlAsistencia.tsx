@@ -85,7 +85,7 @@ export function ControlAsistencia() {
   const { usuario } = useAuth();
 
   // 🔥 ID DEL EMPLEADO AUTENTICADO (FALLBACK A 1 PARA PRUEBAS)
-  const empleadoId = usuario?.id || 1;
+  const empleadoId = Number(usuario?.id) || 1;
 
   // --- ESTADOS DE FILTRO (Reactivo) ---
   const [anio, setAnio] = useState(new Date().getFullYear().toString());
@@ -183,12 +183,19 @@ export function ControlAsistencia() {
 
   const fetchMetricas = async () => {
     try {
-      const { data } = await api.get(`/asistencia/metricas/${empleadoId}`);
+      const { data } = await api.get(
+        `/asistencia/metricas/${empleadoId}?mes=${mes}&anio=${anio}`,
+      );
       setMetricas(data);
     } catch (error) {
       console.error("Error al cargar métricas:", error);
     }
   };
+
+  // Actualizar cuando cambie mes o año
+  useEffect(() => {
+    fetchMetricas();
+  }, [mes, anio, empleadoId]);
 
   const fetchBanos = async () => {
     try {
@@ -215,7 +222,6 @@ export function ControlAsistencia() {
   }, [mes, anio, empleadoId]);
 
   // --- 3. LÓGICA DE ACCIONES (POST al Backend) ---
-  // 🔥 USA empleadoId EN VEZ DE 1
   const handleMarkAction = async (action: string, id_bano?: number) => {
     const endpointMap: Record<string, string> = {
       entrada: "/asistencia/ingreso",
@@ -231,8 +237,10 @@ export function ControlAsistencia() {
     try {
       setIsLoading(true);
       setActionInProgress(true);
-      const payload: any = { id_empleado: empleadoId };
-      if (id_bano) payload.id_bano = id_bano;
+
+      // 🔥 FIX: Forzar conversión a número
+      const payload: any = { id_empleado: Number(empleadoId) };
+      if (id_bano) payload.id_bano = Number(id_bano);
 
       const response = await api.post(endpointMap[action], payload);
 
@@ -434,7 +442,7 @@ export function ControlAsistencia() {
       label: "Almuerzo",
       start: estado?.horaAlmuerzoInicio ?? null,
       end: estado?.horaAlmuerzoFin ?? null,
-      estimateMins: 60,
+      estimateMins: 45,
       color: "border-cyan-500/30",
       active: shiftState === "LUNCH",
       subtext:
@@ -511,6 +519,19 @@ export function ControlAsistencia() {
           const horaSalidaLimite = parseTimeToSeconds(
             estado.horario.horaSalida,
           );
+
+          // 🔥 AGREGA ESTO PARA DEBUG
+          console.log("🕐 DEBUG Horas Extras:", {
+            horaSalida: estado.horaSalida,
+            horarioSalida: estado.horario.horaSalida,
+            salidaSeconds: salida,
+            limiteSeconds: horaSalidaLimite,
+            esMayor:
+              salida !== null &&
+              horaSalidaLimite !== null &&
+              salida > horaSalidaLimite,
+          });
+
           if (
             salida !== null &&
             horaSalidaLimite !== null &&
